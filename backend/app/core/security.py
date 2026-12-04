@@ -27,3 +27,13 @@ def create_access_token(subject:str) -> str:
 
 def create_refresh_token(subject:str) -> str:
     return create_token(subject, "refresh", timedelta(days=settings.refresh_token_expire_days))
+
+def decode_token(token : str, type : str) -> str | None:
+    try:
+        payload = jwt.decode(token, settings.secret_key, algorithms=ALGORITHM)
+    except jwt.InvalidTokenError:
+        return None
+    if payload.get("type") != type:
+        return None
+    return payload.get("sub")
+

@@ -1,14 +1,17 @@
 from typing import Annotated
+import uuid
 from fastapi import Depends, APIRouter, status, HTTPException
 from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from app.db.session import get_db
 from app.schemas.user import UserCreate, UserOut
-from app.schemas.token import Token
-from app.core.security import hash_password, verify_password, create_access_token, create_refresh_token
+from app.schemas.token import Token, RefreshRequest, AccessToken
+from app.core.security import hash_password, verify_password, create_access_token, create_refresh_token, decode_token
 from app.models.user import User
 from fastapi.security import OAuth2PasswordRequestForm
+
+
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 @router.post("/signup", response_model=UserOut, status_code=status.HTTP_201_CREATED)
@@ -49,3 +52,9 @@ async def login(
         access_token=create_access_token(str(user.id)), 
         refresh_token=create_refresh_token(str(user.id))
                 )
+@router.post("/refresh", response_model=AccessToken)
+async def refresh(body: RefreshRequest):
+    user_id = decode_token(body.refresh_token, "refresh")
+    if user_id is None:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid Refresh Token", headers={"WWW-Authenticate":"bearer"})
+    return AccessToken(access_token=create_access_token(user_id))
